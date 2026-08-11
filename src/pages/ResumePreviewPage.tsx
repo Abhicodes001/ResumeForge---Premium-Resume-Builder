@@ -5,8 +5,7 @@ import { motion } from "motion/react";
 import { ArrowLeft, Download, Printer, FileText, Loader2, FileDown, AlertCircle, X } from "lucide-react";
 import { AuthContext } from "../contexts/AuthContext";
 import { getResume, ResumeData, defaultResumeData, incrementDownloadCount } from "../lib/resumeService";
-import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
+import { generatePdf } from "../lib/pdfExporter";
 import { ResumeRenderer } from "../components/ResumeRenderer";
 import { generateDocx } from "../lib/docxExporter";
 import { Analytics } from "../lib/analytics";
@@ -47,33 +46,8 @@ export function ResumePreviewPage() {
     setDownloadingPdf(true);
     setDownloadError(null);
     try {
-      const canvas = await html2canvas(printArea, { scale: 2, useCORS: true });
-      const imgData = canvas.toDataURL("image/jpeg", 0.8);
-      const pdf = new jsPDF("p", "mm", "a4");
-      
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfPageHeight = pdf.internal.pageSize.getHeight();
-      
-      // Calculate how much of the canvas corresponds to one PDF page
-      const canvasPageHeight = (canvas.width / pdfWidth) * pdfPageHeight;
-      const imgHeight = (canvas.height * pdfWidth) / canvas.width;
-      
-      let heightLeft = imgHeight;
-      let position = 0;
-      
-      // First page
-      pdf.addImage(imgData, "JPEG", 0, position, pdfWidth, imgHeight, undefined, 'FAST');
-      heightLeft -= pdfPageHeight;
-      
-      // Add new pages until the content ends (with a 5mm tolerance to avoid empty trailing pages from decimal margins)
-      while (heightLeft > 5) {
-        position = position - pdfPageHeight;
-        pdf.addPage();
-        pdf.addImage(imgData, "JPEG", 0, position, pdfWidth, imgHeight, undefined, 'FAST');
-        heightLeft -= pdfPageHeight;
-      }
-      
-      pdf.save(`${resumeData.name.replace(/\s+/g, "_") || "Resume"}.pdf`);
+      const fileName = `${resumeData.name.replace(/\s+/g, "_") || "Resume"}.pdf`;
+      await generatePdf(printArea, fileName);
       if (currentUser && id) {
         await incrementDownloadCount(currentUser.uid, id);
       }

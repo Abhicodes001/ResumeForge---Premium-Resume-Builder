@@ -12,8 +12,19 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
+const hasValidKey = firebaseConfig.apiKey && firebaseConfig.apiKey !== "your_firebase_api_key";
+
+const effectiveConfig = hasValidKey ? firebaseConfig : {
+  apiKey: "AIzaSyDemoKeyForLocalDevelopment12345",
+  authDomain: "demo-resumeforge.firebaseapp.com",
+  projectId: "demo-resumeforge",
+  storageBucket: "demo-resumeforge.appspot.com",
+  messagingSenderId: "123456789012",
+  appId: "1:123456789012:web:1234567890abcdef",
+};
+
 const app = getApps().length === 0
-  ? initializeApp(firebaseConfig)
+  ? initializeApp(effectiveConfig)
   : getApps()[0];
 
 export const auth = getAuth(app);

@@ -114,13 +114,17 @@ function getUserActivityRef(userId: string) {
 export async function logActivity(userId: string, action: string, resumeTitle: string) {
   try {
     const actRef = doc(getUserActivityRef(userId));
-    await setDoc(actRef, {
+    const writePromise = setDoc(actRef, {
       action,
       resumeTitle,
       timestamp: Timestamp.now()
     });
+    const timeoutPromise = new Promise<void>((_, reject) =>
+      setTimeout(() => reject(new Error("Activity log timeout")), 1000)
+    );
+    await Promise.race([writePromise, timeoutPromise]);
   } catch (error) {
-    console.error("Failed to log activity", error);
+    console.warn("Failed to log activity (offline mode):", error);
   }
 }
 
@@ -282,15 +286,11 @@ export async function saveResume(userId: string, resumeId: string | null, data: 
     const docRef = resumeId ? doc(collectionRef, resumeId) : doc(collectionRef);
     const targetId = docRef.id;
 
-    if (isNew) {
-      await logActivity(userId, "created", title);
-    } else {
-      await logActivity(userId, "updated", title);
-    }
+    logActivity(userId, isNew ? "created" : "updated", title).catch(() => {});
 
     const writePromise = setDoc(docRef, payload, { merge: true });
     const timeoutPromise = new Promise<void>((_, reject) =>
-      setTimeout(() => reject(new Error("Firestore write timed out")), 2000)
+      setTimeout(() => reject(new Error("Firestore write timed out")), 1000)
     );
     await Promise.race([writePromise, timeoutPromise]);
     
